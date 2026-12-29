@@ -53,6 +53,13 @@ jobs:
           fi
 
           echo "Building project in: $PROJECT_DIR"
+          echo "===== PROJECT SOURCE INVENTORY ====="
+          find "$PROJECT_DIR/app/src/main" -type f -maxdepth 8 -print
+          echo "===== MAIN ACTIVITY SOURCE ====="
+          MAIN_ACTIVITY=$(find "$PROJECT_DIR/app/src/main/java" -name MainActivity.kt -print -quit)
+          sed -n '1,320p' "$MAIN_ACTIVITY"
+          echo "===== CHAIN CONFIG SOURCE ====="
+          find "$PROJECT_DIR/app/src/main/java" -name 'Chains.kt' -exec sed -n '1,260p' {} \;
           MAIN_ACTIVITY=$(find "$PROJECT_DIR/app/src/main/java" -name MainActivity.kt -print -quit)
           python3 - "$MAIN_ACTIVITY" <<'PY'
           import pathlib, sys
