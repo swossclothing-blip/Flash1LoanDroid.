@@ -73,6 +73,14 @@ jobs:
           tail -8 "$MAIN_ACTIVITY"
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
+      - name: Upload extracted source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlashLoanDroid-Source-Inspection
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
