@@ -54,7 +54,7 @@ jobs:
 
           echo "Building project in: $PROJECT_DIR"
           echo "MainActivity source around reported errors:"
-          sed -n '65,95p' "$PROJECT_DIR/app/src/main/java/com/thea/flashloan/MainActivity.kt" || true
+          find "$PROJECT_DIR/app/src/main/java" -name MainActivity.kt -print -exec nl -ba {} \;
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - name: Upload debug APK
