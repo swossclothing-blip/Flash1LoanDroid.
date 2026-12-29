@@ -73,6 +73,17 @@ jobs:
           import pathlib, sys
           root = pathlib.Path(sys.argv[1])
           base = root / "app/src/main/java/com/thea/flashloan"
+          chains = base / "Chains.kt"
+          chain_text = chains.read_text()
+          old_base_pool = 'aavePool = "0x794a61358D6845594F94dc1DB02A252b5b4814aD",'
+          new_base_pool = 'aavePool = "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",'
+          base_start = chain_text.index('name = "Base"')
+          base_end = chain_text.index('        ),', base_start)
+          base_block = chain_text[base_start:base_end]
+          if old_base_pool not in base_block:
+              raise SystemExit("Expected Base Aave pool entry not found; refusing unsafe replacement")
+          chain_text = chain_text[:base_start] + base_block.replace(old_base_pool, new_base_pool, 1) + chain_text[base_end:]
+          chains.write_text(chain_text)
           main = base / "MainActivity.kt"
           s = main.read_text()
           s = s.replace(
