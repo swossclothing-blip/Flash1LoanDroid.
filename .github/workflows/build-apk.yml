@@ -69,6 +69,131 @@ jobs:
           s = s.replace('        return true\n    }', '    }')
           p.write_text(s)
           PY
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          base = root / "app/src/main/java/com/thea/flashloan"
+          main = base / "MainActivity.kt"
+          s = main.read_text()
+          s = s.replace(
+              "    private lateinit var buttonExecute: Button\\n    private lateinit var textLog: TextView",
+              "    private lateinit var buttonExecute: Button\\n    private lateinit var buttonScan: Button\\n    private lateinit var textScanResults: TextView\\n    private lateinit var textLog: TextView"
+          )
+          s = s.replace(
+              "        buttonExecute = findViewById(R.id.buttonExecute)\\n        textLog = findViewById(R.id.textLog)",
+              "        buttonExecute = findViewById(R.id.buttonExecute)\\n        buttonScan = findViewById(R.id.buttonScan)\\n        textScanResults = findViewById(R.id.textScanResults)\\n        textLog = findViewById(R.id.textLog)"
+          )
+          s = s.replace(
+              "        buttonExecute.setOnClickListener { onExecute() }",
+              "        buttonScan.setOnClickListener { scanAllNetworks() }\\n        buttonExecute.setOnClickListener { onExecute() }"
+          )
+          method = '''
+              /** Read-only checks across the five configured networks. */
+              private fun scanAllNetworks() {
+                  buttonScan.isEnabled = false
+                  textScanResults.text = "Checking live RPC data...\\n"
+                  Thread {
+                      for (chain in Chains.ALL) {
+                          try {
+                              val result = LiquidityScanner.scan(chain)
+                              runOnUiThread {
+                                  textScanResults.append("\\n${result.chain}\\n")
+                                  textScanResults.append("USDC in Aave pool: ${result.balance}\\n")
+                                  textScanResults.append("Pool: ${result.pool}\\n")
+                                  textScanResults.append("Token: ${result.token}\\n")
+                                  textScanResults.append("Note: ${result.detail}\\n")
+                              }
+                          } catch (e: Exception) {
+                              runOnUiThread {
+                                  textScanResults.append("\\n${chain.name}: CHECK FAILED — ${e.message ?: e.javaClass.simpleName}\\n")
+                              }
+                          }
+                      }
+                      runOnUiThread {
+                          textScanResults.append("\\nScan complete. Read-only checks; no transaction was sent.\\n")
+                          buttonScan.isEnabled = true
+                      }
+                  }.start()
+              }
+
+          '''
+          s = s.replace("    private fun applyChainDefaults(chain: Chain) {", method + "    private fun applyChainDefaults(chain: Chain) {")
+          main.write_text(s)
+
+          scanner = '''package com.thea.flashloan
+
+          import org.web3j.abi.FunctionEncoder
+          import org.web3j.abi.TypeReference
+          import org.web3j.abi.datatypes.Address
+          import org.web3j.abi.datatypes.Function
+          import org.web3j.abi.datatypes.generated.Uint256
+          import org.web3j.protocol.Web3j
+          import org.web3j.protocol.core.DefaultBlockParameterName
+          import org.web3j.protocol.core.methods.request.Transaction
+          import org.web3j.protocol.http.HttpService
+          import org.web3j.utils.Numeric
+          import java.math.BigDecimal
+          import java.math.BigInteger
+          import java.math.RoundingMode
+
+          /** Read-only reserve cash check. It never signs or sends a transaction. */
+          object LiquidityScanner {
+              data class Result(val chain: String, val pool: String, val token: String, val balance: String, val detail: String)
+
+              fun scan(chain: Chain): Result {
+                  val web3 = Web3j.build(HttpService(chain.rpcUrl))
+                  try {
+                      val actualChainId = web3.ethChainId().send().chainId
+                      if (actualChainId != BigInteger.valueOf(chain.chainId)) {
+                          throw IllegalStateException("RPC chain ID mismatch: expected ${chain.chainId}, got $actualChainId")
+                      }
+                      val poolCode = web3.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code
+                      val tokenCode = web3.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code
+                      if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") throw IllegalStateException("No contract code at configured Aave pool address")
+                      if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") throw IllegalStateException("No contract code at configured USDC token address")
+
+                      val balanceOf = Function("balanceOf", listOf(Address(chain.aavePool)), listOf(object : TypeReference<Uint256>() {}))
+                      val data = FunctionEncoder.encode(balanceOf)
+                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)
+                      val response = web3.ethCall(call, DefaultBlockParameterName.LATEST).send()
+                      if (response.hasError()) throw IllegalStateException(response.error.message)
+                      val raw = Numeric.toBigInt(response.value)
+                      val formatted = BigDecimal(raw).movePointLeft(chain.defaultDecimals).setScale(2, RoundingMode.DOWN).toPlainString()
+                      return Result(chain.name, chain.aavePool, chain.defaultToken, formatted,
+                          "Pool token balance only; not a guarantee of flash-loan availability.")
+                  } finally {
+                      web3.shutdown()
+                  }
+              }
+          }
+          '''
+          (base / "LiquidityScanner.kt").write_text(scanner)
+
+          layout = root / "app/src/main/res/layout/activity_main.xml"
+          x = layout.read_text()
+          needle = '        <Button\\n            android:id="@+id/buttonExecute"'
+          controls = '''        <Button
+                  android:id="@+id/buttonScan"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:text="Scan live Aave USDC liquidity (read-only)" />
+
+              <TextView
+                  android:id="@+id/textScanResults"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:fontFamily="monospace"
+                  android:textSize="12sp"
+                  android:paddingTop="8dp"
+                  android:text="No scan run yet." />
+
+          '''
+          if needle not in x:
+              raise SystemExit("Could not find Execute button in activity_main.xml")
+          x = x.replace(needle, controls + needle, 1)
+          layout.write_text(x)
+          PY
           echo "Corrected input-validation helper:"
           tail -8 "$MAIN_ACTIVITY"
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
