@@ -171,8 +171,13 @@ jobs:
 
           layout = root / "app/src/main/res/layout/activity_main.xml"
           x = layout.read_text()
-          needle = '        <Button\\n            android:id="@+id/buttonExecute"'
-          controls = '''        <Button
+          if 'android:id="@+id/buttonScan"' not in x:
+              target = 'android:id="@+id/buttonExecute"'
+              pos = x.find(target)
+              if pos < 0:
+                  raise SystemExit("Could not find Execute button in activity_main.xml")
+              insert_at = x.rfind("<Button", 0, pos)
+              controls = '''<Button
                   android:id="@+id/buttonScan"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
@@ -188,10 +193,8 @@ jobs:
                   android:paddingTop="8dp"
                   android:text="No scan run yet." />
 
-          '''
-          if needle not in x:
-              raise SystemExit("Could not find Execute button in activity_main.xml")
-          x = x.replace(needle, controls + needle, 1)
+              '''
+              x = x[:insert_at] + controls + x[insert_at:]
           layout.write_text(x)
           PY
           echo "Corrected input-validation helper:"
