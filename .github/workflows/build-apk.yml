@@ -85,7 +85,7 @@ jobs:
           )
           s = s.replace(
               "        buttonExecute.setOnClickListener { onExecute() }",
-              "        buttonScan.setOnClickListener { scanAllNetworks() }\n        findViewById<Button>(R.id.buttonTestFlashLoan).setOnClickListener { scanAllNetworks() }\n        buttonExecute.setOnClickListener { onExecute() }"
+              "        buttonScan.setOnClickListener { scanAllNetworks() }\n        findViewById<Button>(R.id.buttonTestFlashLoan).setOnClickListener { testSelectedChainPreflight() }\n        buttonExecute.setOnClickListener { onExecute() }"
           )
           method = '''
               /** Read-only checks across the five configured networks. */
@@ -117,7 +117,33 @@ jobs:
               }
 
           '''
-          s = s.replace("    private fun applyChainDefaults(chain: Chain) {", method + "    private fun applyChainDefaults(chain: Chain) {")
+          test_method = '''
+              /** Checks only the selected network; read-only and not a transaction simulation. */
+              private fun testSelectedChainPreflight() {
+                  val chain = Chains.ALL[spinnerChain.selectedItemPosition]
+                  val testButton = findViewById<Button>(R.id.buttonTestFlashLoan)
+                  testButton.isEnabled = false
+                  textScanResults.append("\\n\\nTesting selected network: ${chain.name}...\\n")
+                  Thread {
+                      try {
+                          val result = LiquidityScanner.scan(chain)
+                          runOnUiThread {
+                              textScanResults.append("PREFLIGHT PASS — RPC chain ID and configured contract code responded.\\n")
+                              textScanResults.append("USDC balance held by pool address: ${result.balance}\\n")
+                              textScanResults.append("This is not confirmed flash-loan liquidity and does not test borrowing, repayment, route execution, fees, or gas.\\n")
+                          }
+                      } catch (e: Exception) {
+                          runOnUiThread {
+                              textScanResults.append("PREFLIGHT FAIL — ${e.message ?: e.javaClass.simpleName}\\n")
+                          }
+                      } finally {
+                          runOnUiThread { testButton.isEnabled = true }
+                      }
+                  }.start()
+              }
+
+          '''
+          s = s.replace("    private fun applyChainDefaults(chain: Chain) {", test_method + "    private fun applyChainDefaults(chain: Chain) {")
           main.write_text(s)
 
           scanner = '''package com.thea.flashloan
