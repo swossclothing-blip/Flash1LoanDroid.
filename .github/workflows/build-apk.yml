@@ -85,7 +85,7 @@ jobs:
           )
           s = s.replace(
               "        buttonExecute.setOnClickListener { onExecute() }",
-              "        buttonScan.setOnClickListener { scanAllNetworks() }\n        buttonExecute.setOnClickListener { onExecute() }"
+              "        buttonScan.setOnClickListener { scanAllNetworks() }\n        findViewById<Button>(R.id.buttonTestFlashLoan).setOnClickListener { scanAllNetworks() }\n        buttonExecute.setOnClickListener { onExecute() }"
           )
           method = '''
               /** Read-only checks across the five configured networks. */
@@ -195,6 +195,21 @@ jobs:
 
               '''
               x = x[:insert_at] + controls + x[insert_at:]
+          if 'android:id="@+id/buttonTestFlashLoan"' not in x:
+              target = 'android:id="@+id/buttonExecute"'
+              pos = x.find(target)
+              if pos < 0:
+                  raise SystemExit("Could not find Execute button for Test Flash Loan control")
+              insert_at = x.rfind("<Button", 0, pos)
+              test_control = """<Button
+                  android:id="@+id/buttonTestFlashLoan"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="8dp"
+                  android:text="Test Flash Loan (read-only preflight)" />
+
+              """
+              x = x[:insert_at] + test_control + x[insert_at:]
           layout.write_text(x)
           PY
           echo "Corrected input-validation helper:"
