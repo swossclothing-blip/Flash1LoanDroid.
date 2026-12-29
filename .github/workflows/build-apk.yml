@@ -76,16 +76,16 @@ jobs:
           main = base / "MainActivity.kt"
           s = main.read_text()
           s = s.replace(
-              "    private lateinit var buttonExecute: Button\\n    private lateinit var textLog: TextView",
-              "    private lateinit var buttonExecute: Button\\n    private lateinit var buttonScan: Button\\n    private lateinit var textScanResults: TextView\\n    private lateinit var textLog: TextView"
+              "    private lateinit var buttonExecute: Button\n    private lateinit var textLog: TextView",
+              "    private lateinit var buttonExecute: Button\n    private lateinit var buttonScan: Button\n    private lateinit var textScanResults: TextView\n    private lateinit var textLog: TextView"
           )
           s = s.replace(
-              "        buttonExecute = findViewById(R.id.buttonExecute)\\n        textLog = findViewById(R.id.textLog)",
-              "        buttonExecute = findViewById(R.id.buttonExecute)\\n        buttonScan = findViewById(R.id.buttonScan)\\n        textScanResults = findViewById(R.id.textScanResults)\\n        textLog = findViewById(R.id.textLog)"
+              "        buttonExecute = findViewById(R.id.buttonExecute)\n        textLog = findViewById(R.id.textLog)",
+              "        buttonExecute = findViewById(R.id.buttonExecute)\n        buttonScan = findViewById(R.id.buttonScan)\n        textScanResults = findViewById(R.id.textScanResults)\n        textLog = findViewById(R.id.textLog)"
           )
           s = s.replace(
               "        buttonExecute.setOnClickListener { onExecute() }",
-              "        buttonScan.setOnClickListener { scanAllNetworks() }\\n        buttonExecute.setOnClickListener { onExecute() }"
+              "        buttonScan.setOnClickListener { scanAllNetworks() }\n        buttonExecute.setOnClickListener { onExecute() }"
           )
           method = '''
               /** Read-only checks across the five configured networks. */
