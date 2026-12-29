@@ -143,7 +143,7 @@ jobs:
               }
 
           '''
-          s = s.replace("    private fun applyChainDefaults(chain: Chain) {", test_method + "    private fun applyChainDefaults(chain: Chain) {")
+          s = s.replace("    private fun applyChainDefaults(chain: Chain) {", method + test_method + "    private fun applyChainDefaults(chain: Chain) {")
           main.write_text(s)
 
           scanner = '''package com.thea.flashloan
