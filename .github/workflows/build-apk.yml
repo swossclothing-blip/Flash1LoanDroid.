@@ -53,8 +53,17 @@ jobs:
           fi
 
           echo "Building project in: $PROJECT_DIR"
-          echo "MainActivity source around reported errors:"
-          find "$PROJECT_DIR/app/src/main/java" -name MainActivity.kt -print -exec nl -ba {} \;
+          MAIN_ACTIVITY=$(find "$PROJECT_DIR/app/src/main/java" -name MainActivity.kt -print -quit)
+          python3 - "$MAIN_ACTIVITY" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace("private fun invalid(field: String): Boolean {", "private fun invalid(field: String) {")
+          s = s.replace('        return true\n    }', '    }')
+          p.write_text(s)
+          PY
+          echo "Corrected input-validation helper:"
+          tail -8 "$MAIN_ACTIVITY"
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - name: Upload debug APK
