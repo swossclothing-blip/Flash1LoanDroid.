@@ -212,6 +212,24 @@ jobs:
           '''
           (base / "LiquidityScanner.kt").write_text(scanner)
 
+          # Add alternate OP RPC checks so a single endpoint returning empty code
+          # does not incorrectly mark the verified Aave pool as missing.
+          scanner_path = base / "LiquidityScanner.kt"
+          scanner_text = scanner_path.read_text()
+          scanner_text = scanner_text.replace(
+              '                  val web3 = Web3j.build(HttpService(chain.rpcUrl))\n                  try {\n                      val actualChainId = web3.ethChainId().send().chainId\n                      if (actualChainId != BigInteger.valueOf(chain.chainId)) {\n                          throw IllegalStateException("RPC chain ID mismatch: expected ${chain.chainId}, got $actualChainId")\n                      }\n                      val poolCode = web3.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code\n                      val tokenCode = web3.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code\n                      if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") throw IllegalStateException("No contract code at configured Aave pool address")\n                      if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") throw IllegalStateException("No contract code at configured USDC token address")',
+              '                  val endpoints = if (chain.chainId == 10L) listOf(chain.rpcUrl, "https://optimism-rpc.publicnode.com", "https://optimism.drpc.org") else listOf(chain.rpcUrl)\n                  var web3: Web3j? = null\n                  var lastError: String? = null\n                  for (endpoint in endpoints.distinct()) {\n                      val candidate = Web3j.build(HttpService(endpoint))\n                      try {\n                          val actualChainId = candidate.ethChainId().send().chainId\n                          if (actualChainId != BigInteger.valueOf(chain.chainId)) { lastError = "$endpoint returned chain ID $actualChainId"; candidate.shutdown(); continue }\n                          val poolCode = candidate.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code\n                          val tokenCode = candidate.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code\n                          if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") { lastError = "$endpoint returned empty code for Aave pool"; candidate.shutdown(); continue }\n                          if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") { lastError = "$endpoint returned empty code for USDC"; candidate.shutdown(); continue }\n                          web3 = candidate\n                          break\n                      } catch (e: Exception) { lastError = "$endpoint: ${e.message}"; candidate.shutdown() }\n                  }\n                  val activeWeb3 = web3 ?: throw IllegalStateException("All OP RPC checks failed. $lastError")\n                  try {'
+          )
+          scanner_text = scanner_text.replace(
+              '                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)\n                      val response = web3.ethCall(call, DefaultBlockParameterName.LATEST).send()',
+              '                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)\n                      val response = activeWeb3.ethCall(call, DefaultBlockParameterName.LATEST).send()'
+          )
+          scanner_text = scanner_text.replace(
+              '                  } finally {\n                      web3.shutdown()\n                  }',
+              '                  } finally {\n                      activeWeb3.shutdown()\n                  }'
+          )
+          scanner_path.write_text(scanner_text)
+
           layout = root / "app/src/main/res/layout/activity_main.xml"
           x = layout.read_text()
           if 'android:id="@+id/buttonScan"' not in x:
