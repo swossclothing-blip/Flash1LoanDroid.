@@ -83,7 +83,7 @@ jobs:
                 Toast.makeText(this, "Execution locked: no verified profitable opportunity", Toast.LENGTH_LONG).show()
             }
           '''
-          updated, count = re.subn(r"    private fun onExecute\\(\\)\\s*\\{.*?\\n    \\}", replacement, s, count=1, flags=re.S)
+          updated, count = re.subn(r"    private fun onExecute\(\)\s*\{[\s\S]*?\n    \}", replacement, s, count=1, flags=re.S)
           if count != 1:
               raise SystemExit("Could not safely locate onExecute(); refusing to build an unlocked app")
           p.write_text(updated)
