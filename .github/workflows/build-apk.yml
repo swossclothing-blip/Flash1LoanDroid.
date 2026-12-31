@@ -133,7 +133,10 @@ jobs:
                   chain_text = chain_text[:start] + block + chain_text[end:]
           chains.write_text(chain_text)
           # Extend Chain model with the chain-specific QuoterV2 address.
-          chain_model = base / "Chain.kt"
+          chain_text = chains.read_text()
+          if "val quoterV2: String" not in chain_text:
+              chain_text = chain_text.replace("    val rpcUrl: String,", "    val rpcUrl: String,\\n    val quoterV2: String,", 1)
+              chains.write_text(chain_text)
           main = base / "MainActivity.kt"
           s = main.read_text()
           s = s.replace(
