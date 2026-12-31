@@ -76,9 +76,9 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           replacement = r'''    private fun onExecute() {
-                textLog.text = "EXECUTION BLOCKED\\n" +
-                    "No verified profitable opportunity is available.\\n" +
-                    "A token balance is not flash-loan liquidity or proof of profit.\\n" +
+                textLog.text = "EXECUTION BLOCKED\n" +
+                    "No verified profitable opportunity is available.\n" +
+                    "A token balance is not flash-loan liquidity or proof of profit.\n" +
                     "Execution stays locked until route quotes, all costs, and full transaction simulation are implemented."
                 Toast.makeText(this, "Execution locked: no verified profitable opportunity", Toast.LENGTH_LONG).show()
             }
@@ -129,13 +129,13 @@ jobs:
               end = chain_text.index('        ),', start)
               block = chain_text[start:end]
               if 'quoterV2 =' not in block:
-                  block = block.replace('aavePool = ', 'quoterV2 = "' + quoter + '",\\n            aavePool = ', 1)
+                  block = block.replace('aavePool = ', 'quoterV2 = "' + quoter + '",\n            aavePool = ', 1)
                   chain_text = chain_text[:start] + block + chain_text[end:]
           chains.write_text(chain_text)
           # Extend Chain model with the chain-specific QuoterV2 address.
           chain_text = chains.read_text()
           if "val quoterV2: String" not in chain_text:
-              chain_text = chain_text.replace("    val rpcUrl: String,", "    val rpcUrl: String,\\n    val quoterV2: String,", 1)
+              chain_text = chain_text.replace("    val rpcUrl: String,", "    val rpcUrl: String,\n    val quoterV2: String,", 1)
               chains.write_text(chain_text)
           main = base / "MainActivity.kt"
           s = main.read_text()
@@ -155,28 +155,28 @@ jobs:
               /** Read-only checks across the five configured networks. */
               private fun scanAllNetworks() {
                   buttonScan.isEnabled = false
-                  textScanResults.text = "Checking live RPC data...\\n"
+                  textScanResults.text = "Checking live RPC data...\n"
                   Thread {
                       for (chain in Chains.ALL) {
                           try {
                               val result = LiquidityScanner.scan(chain)
                               runOnUiThread {
-                                  textScanResults.append("\\n${result.chain}\\n")
-                                  textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
-                                  textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\\n")
-                                  textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\\n")
-                                  textScanResults.append("Pool: ${result.pool}\\n")
-                                  textScanResults.append("Token: ${result.token}\\n")
-                                  textScanResults.append("Note: ${result.detail}\\n")
+                                  textScanResults.append("\n${result.chain}\n")
+                                  textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\n")
+                                  textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\n")
+                                  textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\n")
+                                  textScanResults.append("Pool: ${result.pool}\n")
+                                  textScanResults.append("Token: ${result.token}\n")
+                                  textScanResults.append("Note: ${result.detail}\n")
                               }
                           } catch (e: Exception) {
                               runOnUiThread {
-                                  textScanResults.append("\\n${chain.name}: CHECK FAILED — ${e.message ?: e.javaClass.simpleName}\\n")
+                                  textScanResults.append("\n${chain.name}: CHECK FAILED — ${e.message ?: e.javaClass.simpleName}\n")
                               }
                           }
                       }
                       runOnUiThread {
-                          textScanResults.append("\\nScan complete. Read-only checks; no transaction was sent.\\n")
+                          textScanResults.append("\nScan complete. Read-only checks; no transaction was sent.\n")
                           buttonScan.isEnabled = true
                       }
                   }.start()
@@ -189,19 +189,19 @@ jobs:
                   val chain = Chains.ALL[spinnerChain.selectedItemPosition]
                   val testButton = findViewById<Button>(R.id.buttonTestFlashLoan)
                   testButton.isEnabled = false
-                  textScanResults.append("\\n\\nTesting selected network: ${chain.name}...\\n")
+                  textScanResults.append("\n\nTesting selected network: ${chain.name}...\n")
                   Thread {
                       try {
                           val result = LiquidityScanner.scan(chain)
                           runOnUiThread {
-                              textScanResults.append("PREFLIGHT PASS — RPC chain ID and configured contract code responded.\\n")
-                              textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
-                              textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\\n")
-                              textScanResults.append("Reserve checks passed. This is not a borrowable-amount quote and does not test route execution, repayment, fees, or gas.\\n")
+                              textScanResults.append("PREFLIGHT PASS — RPC chain ID and configured contract code responded.\n")
+                              textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\n")
+                              textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\n")
+                              textScanResults.append("Reserve checks passed. This is not a borrowable-amount quote and does not test route execution, repayment, fees, or gas.\n")
                           }
                       } catch (e: Exception) {
                           runOnUiThread {
-                              textScanResults.append("PREFLIGHT FAIL — ${e.message ?: e.javaClass.simpleName}\\n")
+                              textScanResults.append("PREFLIGHT FAIL — ${e.message ?: e.javaClass.simpleName}\n")
                           }
                       } finally {
                           runOnUiThread { testButton.isEnabled = true }
@@ -445,7 +445,7 @@ jobs:
                   lines.append(f"{name} (chain {cid}): {status}; premium={int(premium,16) if premium else 'n/a'} bps")
               except Exception as e:
                   lines.append(f"{name} (chain {cid}): FAIL: {type(e).__name__}: {e}")
-          report="\\n".join(lines)+"\\n"
+          report="\n".join(lines)+"\n"
           print(report)
           Path("network-diagnostics.txt").write_text(report)
           if len(blocks)!=5: raise SystemExit(f"Expected 5 chain configs, found {len(blocks)}")
