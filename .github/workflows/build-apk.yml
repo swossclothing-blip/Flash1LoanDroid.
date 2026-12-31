@@ -121,8 +121,8 @@ jobs:
               'OP Mainnet': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
           }
           for chain_name, quoter in quoter_by_chain.items():
-              pattern = r'(name = "' + re.escape(chain_name) + r'"[\\s\\S]*?)(aavePool = )'
-              chain_text, n = re.subn(pattern, lambda m: m.group(1) + ('quoterV2 = "' + quoter + '",\\n            ' if 'quoterV2 =' not in m.group(1) else '') + m.group(2), chain_text, count=1)
+              pattern = r'(name = "' + re.escape(chain_name) + r'".*?)(aavePool = )'
+              chain_text, n = re.subn(pattern, lambda m: m.group(1) + ('quoterV2 = "' + quoter + '",\n            ' if 'quoterV2 =' not in m.group(1) else '') + m.group(2), chain_text, count=1, flags=re.S)
               if n != 1:
                   raise SystemExit("Could not safely locate chain config for " + chain_name)
           chains.write_text(chain_text)
