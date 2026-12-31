@@ -273,7 +273,7 @@ jobs:
                               throw IllegalStateException("Aave aToken has no contract code: $aToken")
                           }
                           val premiumFn = Function(
-                              "getFlashLoanPremiumTotal", emptyList(),
+                              "FLASHLOAN_PREMIUM_TOTAL", emptyList(),
                               listOf(object : TypeReference<Uint256>() {})
                           )
                           val premiumBps = Numeric.toBigInt(call(web3, chain.aavePool, premiumFn)).toString()
