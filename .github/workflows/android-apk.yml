@@ -1,35 +1,32 @@
-
-name: FlashLoanDroid Android Build
-
+name: Dream Full Filler Android Build
 on:
   workflow_dispatch:
-
+  push:
+    paths:
+      - 'FlashLoanDroid-fixed-project.zip'
+      - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: android-actions/setup-android@v3
-
-      - name: Build APK
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build debug APK
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
           unzip -o FlashLoanDroid-fixed-project.zip -d project
-          cd project
-          find . -name gradlew -exec chmod +x {} \;
-          ./gradlew assembleDebug
-
+          cd project/FlashLoanDroid
+          gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: FlashLoanDroid-APK
-          path: project/**/build/outputs/apk/debug/*.apk
+          name: Dream-Full-Filler-Live-Build
+          path: project/FlashLoanDroid/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
