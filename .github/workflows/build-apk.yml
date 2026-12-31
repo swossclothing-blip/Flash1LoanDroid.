@@ -378,16 +378,17 @@ jobs:
           s = s.replace('private lateinit var editLoan token address: EditText', 'private lateinit var editToken: EditText')
           p.write_text(s)
           PY
-          # Remove obsolete hidden settings fields so the simplified screen cannot crash at startup.
+          # Remove obsolete settings bindings from the simplified UI.
           python3 - "$MAIN_ACTIVITY" <<'PY'
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          for name in ["editRpc", "editPool", "editToken", "editDecimals", "editAmount", "editContract", "editPrivateKey", "editGasLimit"]:
-              s = re.sub(r"^\\s*private lateinit var " + name + r": EditText\\n", "", s, flags=re.M)
-              s = re.sub(r"^\\s*" + name + r" = findViewById\\(R\\.id\\." + name + r"\\)\\n", "", s, flags=re.M)
-          s = re.sub(r"        spinnerChain\\.onItemSelectedListener = object : AdapterView\\.OnItemSelectedListener \\{.*?\\n        \\}\\n        applyChainDefaults\\(Chains\\.ALL\\[0\\]\\)\\n", "", s, flags=re.S)
-          s = re.sub(r"    private fun applyChainDefaults\\(chain: Chain\\) \\{.*?\\n    \\}\\n\\n", "", s, flags=re.S)
+          names = ["editRpc", "editPool", "editToken", "editDecimals", "editAmount", "editContract", "editPrivateKey", "editGasLimit"]
+          for name in names:
+              s = re.sub(r"^\\s*private lateinit var " + name + r": EditText\\s*\\n", "", s, flags=re.M)
+              s = re.sub(r"^\\s*" + name + r" = findViewById\\(R\\.id\\." + name + r"\\)\\s*\\n", "", s, flags=re.M)
+          s = re.sub(r"\\s*spinnerChain\\.onItemSelectedListener = object : AdapterView\\.OnItemSelectedListener \\{.*?\\n\\s*\\}\\n\\s*applyChainDefaults\\(Chains\\.ALL\\[0\\]\\)\\n", "\\n", s, flags=re.S)
+          s = re.sub(r"\\n\\s*private fun applyChainDefaults\\(chain: Chain\\) \\{.*?\\n\\s*\\}\\n", "\\n", s, flags=re.S)
           p.write_text(s)
           PY
           # Give the phone app a simple front page: choose a network and scan.
