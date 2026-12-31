@@ -110,6 +110,12 @@ jobs:
           if old_op_rpc not in chain_text:
               raise SystemExit("Expected OP Mainnet RPC entry not found; refusing unsafe replacement")
           chain_text = chain_text.replace(old_op_rpc, new_op_rpc, 1)
+          # Correct OP Mainnet native USDC address; verify against Circle's published contract.
+          wrong_op_usdc = "0x0b2C639c533813f4Aa9D7837CAf6263d6f07C187"
+          correct_op_usdc = "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85"
+          if wrong_op_usdc not in chain_text:
+              raise SystemExit("Expected incorrect OP USDC address not found; refusing silent config change")
+          chain_text = chain_text.replace(wrong_op_usdc, correct_op_usdc, 1)
           chains.write_text(chain_text)
           main = base / "MainActivity.kt"
           s = main.read_text()
