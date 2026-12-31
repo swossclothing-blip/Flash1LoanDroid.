@@ -470,7 +470,7 @@ jobs:
           # The generated Kotlin currently contains a doubled slash, which prints literal \\n.
           s = s.replace(r'\\n', r'\n')
           # Replace the outdated transaction-risk banner with an accurate read-only status.
-          layout = p.parents[5] / 'src/main/res/layout/activity_main.xml'
+          layout = p.parents[3] / 'res/layout/activity_main.xml'
           x = layout.read_text()
           x = x.replace('REAL MAINNET TRANSACTIONS: This app can spend your wallet\'s gas and expose funds to smart-contract risk. Test and verify every address and transaction first. Never enter a wallet\'s primary or valuable-account private key.', 'READ-ONLY SCANNER: No wallet connection, signing, borrowing, or trading is enabled. Opportunities will be shown only after live quotes and full fee and repayment checks are verified.')
           layout.write_text(x)
