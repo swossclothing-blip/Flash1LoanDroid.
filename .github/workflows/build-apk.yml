@@ -384,7 +384,8 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           start = s.index('        <TextView style="@style/Label"')
-          end = s.index('        <Button\\n            android:id="@+id/buttonExecute"', start)
+          button_id = s.index('android:id="@+id/buttonExecute"', start)
+          end = s.rfind("<Button", start, button_id)
           simple = '''        <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
