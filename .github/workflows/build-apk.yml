@@ -97,7 +97,7 @@ jobs:
           chains = base / "Chains.kt"
           chain_text = chains.read_text()
           import re
-          chain_text, n = re.subn(r'(name = "Base"[\\s\\S]*?aavePool = ")[^"]+("[,])', r'\\g<1>0xA238Dd80C259a72e81d7e4664a9801593F98d1c5\\g<2>', chain_text, count=1)
+          chain_text, n = re.subn(r'(name = "Base"[\s\S]*?aavePool = ")[^"]+("[,])', r'\g<1>0xA238Dd80C259a72e81d7e4664a9801593F98d1c5\g<2>', chain_text, count=1)
           if n != 1:
               raise SystemExit("Could not safely locate Base Aave Pool entry")
           # Use Optimism's documented public RPC endpoint; keep the verified Aave pool address unchanged.
