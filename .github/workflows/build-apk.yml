@@ -267,6 +267,11 @@ jobs:
                               lastError = "$endpoint: no contract code at configured USDC token"
                               continue
                           }
+                          val quoterCode = web3.ethGetCode(chain.quoterV2, DefaultBlockParameterName.LATEST).send().code
+                          if (quoterCode.isNullOrBlank() || quoterCode == "0x" || quoterCode == "0x0") {
+                              lastError = "$endpoint: no contract code at configured Uniswap QuoterV2"
+                              continue
+                          }
 
                           val configFn = Function(
                               "getConfiguration", listOf(Address(chain.defaultToken)),
