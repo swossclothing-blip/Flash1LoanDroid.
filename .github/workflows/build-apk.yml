@@ -75,7 +75,7 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          replacement = '''    private fun onExecute() {
+          replacement = r'''    private fun onExecute() {
                 textLog.text = "EXECUTION BLOCKED\\n" +
                     "No verified profitable opportunity is available.\\n" +
                     "A token balance is not flash-loan liquidity or proof of profit.\\n" +
