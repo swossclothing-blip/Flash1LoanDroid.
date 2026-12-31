@@ -145,7 +145,7 @@ jobs:
               "        buttonExecute.setOnClickListener { onExecute() }",
               "        buttonScan.setOnClickListener { scanAllNetworks() }\n        findViewById<Button>(R.id.buttonTestFlashLoan).setOnClickListener { testSelectedChainPreflight() }\n        buttonExecute.setOnClickListener { onExecute() }"
           )
-          method = '''
+          method = r'''
               /** Read-only checks across the five configured networks. */
               private fun scanAllNetworks() {
                   buttonScan.isEnabled = false
@@ -177,7 +177,7 @@ jobs:
               }
 
           '''
-          test_method = '''
+          test_method = r'''
               /** Checks only the selected network; read-only and not a transaction simulation. */
               private fun testSelectedChainPreflight() {
                   val chain = Chains.ALL[spinnerChain.selectedItemPosition]
