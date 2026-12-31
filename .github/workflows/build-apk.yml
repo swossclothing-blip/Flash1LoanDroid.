@@ -136,7 +136,13 @@ jobs:
                               val result = LiquidityScanner.scan(chain)
                               runOnUiThread {
                                   textScanResults.append("\\n${result.chain}\\n")
-                                  textScanResults.append("USDC in Aave pool: ${result.balance}\\n")
+                                  textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
+                                  val cash = try { java.math.BigDecimal(result.balance) } catch (_: Exception) { java.math.BigDecimal.ZERO }
+                                  textScanResults.append("Illustrative scan sizes (NOT executable quotes):\\n")
+                                  listOf("Small" to "0.10", "Medium" to "0.25", "Large" to "0.50").forEach { (tier, fraction) ->
+                                      val candidate = cash.multiply(java.math.BigDecimal(fraction)).setScale(2, java.math.RoundingMode.DOWN)
+                                      textScanResults.append("  $tier: up to $candidate USDC indicative cash\\n")
+                                  }
                                   textScanResults.append("Pool: ${result.pool}\\n")
                                   textScanResults.append("Token: ${result.token}\\n")
                                   textScanResults.append("Note: ${result.detail}\\n")
@@ -167,8 +173,8 @@ jobs:
                           val result = LiquidityScanner.scan(chain)
                           runOnUiThread {
                               textScanResults.append("PREFLIGHT PASS — RPC chain ID and configured contract code responded.\\n")
-                              textScanResults.append("USDC balance held by pool address: ${result.balance}\\n")
-                              textScanResults.append("This is not confirmed flash-loan liquidity and does not test borrowing, repayment, route execution, fees, or gas.\\n")
+                              textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
+                              textScanResults.append("Reserve checks passed. This is not a borrowable-amount quote and does not test route execution, repayment, fees, or gas.\\n")
                           }
                       } catch (e: Exception) {
                           runOnUiThread {
@@ -305,7 +311,7 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:layout_marginTop="12dp"
-                  android:text="Scan live Aave USDC liquidity (read-only)" />
+                  android:text="Find Loan Options — Scan 5 Networks (read-only)" />
 
               <TextView
                   android:id="@+id/textScanResults"
@@ -329,7 +335,7 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:layout_marginTop="8dp"
-                  android:text="Test Flash Loan (read-only preflight)" />
+                  android:text="Test Selected Network (read-only preflight)" />
 
               """
               x = x[:insert_at] + test_control + x[insert_at:]
