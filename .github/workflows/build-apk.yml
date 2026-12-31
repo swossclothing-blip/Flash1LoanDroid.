@@ -474,7 +474,7 @@ jobs:
           x = layout.read_text()
           x = x.replace('REAL MAINNET TRANSACTIONS: This app can spend your wallet\'s gas and expose funds to smart-contract risk. Test and verify every address and transaction first. Never enter a wallet\'s primary or valuable-account private key.', 'READ-ONLY SCANNER: No wallet connection, signing, borrowing, or trading is enabled. Opportunities will be shown only after live quotes and full fee and repayment checks are verified.')
           layout.write_text(x)
-          s = s.replace('Checking live RPC data...', 'Checking the lending networks...\\\\nPlease wait while the app checks each network.')
+          s = s.replace('Checking live RPC data...', 'Checking the lending networks...\\nPlease wait while the app checks each network.')
           s = s.replace('Indicative USDC cash held by Aave aToken:', 'Money currently visible in the lending pool (not guaranteed borrowable):')
           s = s.replace('Aave flash-loan premium:', 'Lender fee:')
           s = s.replace('Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.', 'Loan sizes: Not calculated yet. The app still needs to check actual loan limits and trade prices.')
