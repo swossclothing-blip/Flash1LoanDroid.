@@ -369,6 +369,67 @@ jobs:
               x = x[:insert_at] + test_control + x[insert_at:]
           layout.write_text(x)
           PY
+          # Repair malformed field declarations introduced by the earlier source patch.
+          python3 - "$MAIN_ACTIVITY" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace('private lateinit var editLending pool address: EditText', 'private lateinit var editPool: EditText')
+          s = s.replace('private lateinit var editLoan token address: EditText', 'private lateinit var editToken: EditText')
+          p.write_text(s)
+          PY
+          # Give the phone app a simple front page: choose a network and scan.
+          python3 - "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          start = s.index('        <TextView style="@style/Label"')
+          end = s.index('        <Button\\n            android:id="@+id/buttonExecute"', start)
+          simple = '''        <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Choose a network, then tap CHECK NETWORKS. The app will show what it can verify. It will not move money."
+                  android:textSize="15sp"
+                  android:paddingBottom="12dp" />
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="Choose network"
+                  android:textStyle="bold" />
+              <Spinner
+                  android:id="@+id/spinnerChain"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:paddingBottom="12dp" />
+
+              <Button
+                  android:id="@+id/buttonScan"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="8dp"
+                  android:text="CHECK ALL 5 NETWORKS" />
+
+              <Button
+                  android:id="@+id/buttonTestFlashLoan"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="8dp"
+                  android:text="CHECK SELECTED NETWORK" />
+
+              <TextView
+                  android:id="@+id/textScanResults"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:textSize="14sp"
+                  android:paddingTop="12dp"
+                  android:text="No checks run yet. Tap CHECK ALL 5 NETWORKS to begin." />
+
+          '''
+          s = s[:start] + simple + s[end:]
+          s = s.replace('android:text="TRADE EXECUTION LOCKED — NOT READY"', 'android:text="TRADING NOT AVAILABLE — SAFETY LOCK"')
+          p.write_text(s)
+          PY
           # Make scan output readable on a phone and explain results in plain English.
           python3 - "$MAIN_ACTIVITY" <<'PY'
           import pathlib, sys
