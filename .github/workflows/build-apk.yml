@@ -121,12 +121,10 @@ jobs:
               'OP Mainnet': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
           }
           for chain_name, quoter in quoter_by_chain.items():
-              start = chain_text.index('name = "' + chain_name + '"')
-              end = chain_text.index('        ),', start)
-              block = chain_text[start:end]
-              if 'quoterV2 =' not in block:
-                  block = block.replace('aavePool = ', 'quoterV2 = "' + quoter + '",\n            aavePool = ', 1)
-                  chain_text = chain_text[:start] + block + chain_text[end:]
+              pattern = r'(name = "' + re.escape(chain_name) + r'"[\\s\\S]*?)(aavePool = )'
+              chain_text, n = re.subn(pattern, lambda m: m.group(1) + ('quoterV2 = "' + quoter + '",\\n            ' if 'quoterV2 =' not in m.group(1) else '') + m.group(2), chain_text, count=1)
+              if n != 1:
+                  raise SystemExit("Could not safely locate chain config for " + chain_name)
           chains.write_text(chain_text)
           # Extend Chain model with the chain-specific QuoterV2 address.
           chain_text = chains.read_text()
