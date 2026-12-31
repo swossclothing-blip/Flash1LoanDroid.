@@ -380,16 +380,34 @@ jobs:
           PY
           # Remove obsolete settings bindings from the simplified UI.
           python3 - "$MAIN_ACTIVITY" <<'PY'
-          import pathlib, re, sys
+          import pathlib, sys
           p = pathlib.Path(sys.argv[1])
-          s = p.read_text()
+          lines = p.read_text().splitlines()
           names = ["editRpc", "editPool", "editToken", "editDecimals", "editAmount", "editContract", "editPrivateKey", "editGasLimit"]
-          for name in names:
-              s = re.sub(r"^\\s*private lateinit var " + name + r": EditText\\s*\\n", "", s, flags=re.M)
-              s = re.sub(r"^\\s*" + name + r" = findViewById\\(R\\.id\\." + name + r"\\)\\s*\\n", "", s, flags=re.M)
-          s = re.sub(r"\\s*spinnerChain\\.onItemSelectedListener = object : AdapterView\\.OnItemSelectedListener \\{.*?\\n\\s*\\}\\n\\s*applyChainDefaults\\(Chains\\.ALL\\[0\\]\\)\\n", "\\n", s, flags=re.S)
-          s = re.sub(r"\\n\\s*private fun applyChainDefaults\\(chain: Chain\\) \\{.*?\\n\\s*\\}\\n", "\\n", s, flags=re.S)
-          p.write_text(s)
+          out = []
+          skip_listener = False
+          skip_defaults = False
+          for line in lines:
+              stripped = line.strip()
+              if skip_listener:
+                  if stripped == "applyChainDefaults(Chains.ALL[0])":
+                      skip_listener = False
+                  continue
+              if skip_defaults:
+                  if stripped.startswith("private fun log("):
+                      skip_defaults = False
+                      out.append(line)
+                  continue
+              if stripped.startswith("spinnerChain.onItemSelectedListener ="):
+                  skip_listener = True
+                  continue
+              if stripped.startswith("private fun applyChainDefaults("):
+                  skip_defaults = True
+                  continue
+              if any(("private lateinit var " + n + ":") in stripped or (n + " = findViewById(") in stripped for n in names):
+                  continue
+              out.append(line)
+          p.write_text("\n".join(out) + "\n")
           PY
           # Give the phone app a simple front page: choose a network and scan.
           python3 - "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml" <<'PY'
