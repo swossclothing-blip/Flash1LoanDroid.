@@ -137,6 +137,7 @@ jobs:
                               runOnUiThread {
                                   textScanResults.append("\\n${result.chain}\\n")
                                   textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
+                                  textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\\n")
                                   textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\\n")
                                   textScanResults.append("Pool: ${result.pool}\\n")
                                   textScanResults.append("Token: ${result.token}\\n")
@@ -169,6 +170,7 @@ jobs:
                           runOnUiThread {
                               textScanResults.append("PREFLIGHT PASS — RPC chain ID and configured contract code responded.\\n")
                               textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
+                              textScanResults.append("Aave flash-loan premium: ${result.premiumBps} bps\\n")
                               textScanResults.append("Reserve checks passed. This is not a borrowable-amount quote and does not test route execution, repayment, fees, or gas.\\n")
                           }
                       } catch (e: Exception) {
@@ -206,7 +208,7 @@ jobs:
           object LiquidityScanner {
               data class Result(
                   val chain: String, val pool: String, val token: String,
-                  val balance: String, val detail: String
+                  val balance: String, val premiumBps: String, val detail: String
               )
 
               private fun call(web3: Web3j, to: String, function: Function): String {
@@ -269,6 +271,11 @@ jobs:
                           if (aTokenCode.isNullOrBlank() || aTokenCode == "0x" || aTokenCode == "0x0") {
                               throw IllegalStateException("Aave aToken has no contract code: $aToken")
                           }
+                          val premiumFn = Function(
+                              "getFlashLoanPremiumTotal", emptyList(),
+                              listOf(object : TypeReference<Uint256>() {})
+                          )
+                          val premiumBps = Numeric.toBigInt(call(web3, chain.aavePool, premiumFn)).toString()
                           val balanceFn = Function(
                               "balanceOf", listOf(Address(aToken)),
                               listOf(object : TypeReference<Uint256>() {})
@@ -277,7 +284,7 @@ jobs:
                           val formatted = BigDecimal(raw).movePointLeft(chain.defaultDecimals)
                               .setScale(2, RoundingMode.DOWN).toPlainString()
                           return Result(
-                              chain.name, chain.aavePool, chain.defaultToken, formatted,
+                              chain.name, chain.aavePool, chain.defaultToken, formatted, premiumBps,
                               "Aave reserve active; not paused; flash loans enabled. Underlying held by aToken. This is indicative available cash, not a quote, reservation, or profit guarantee. RPC: $endpoint"
                           )
                       } catch (e: Exception) {
