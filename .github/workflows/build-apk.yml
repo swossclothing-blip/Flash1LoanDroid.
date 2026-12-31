@@ -190,6 +190,7 @@ jobs:
           import org.web3j.abi.TypeReference
           import org.web3j.abi.datatypes.Address
           import org.web3j.abi.datatypes.Function
+          import org.web3j.abi.datatypes.Type
           import org.web3j.abi.datatypes.generated.Uint256
           import org.web3j.protocol.Web3j
           import org.web3j.protocol.core.DefaultBlockParameterName
@@ -200,56 +201,96 @@ jobs:
           import java.math.BigInteger
           import java.math.RoundingMode
 
-          /** Read-only reserve cash check. It never signs or sends a transaction. */
+          /** Read-only Aave reserve checks. No signing and no transactions are sent. */
           object LiquidityScanner {
-              data class Result(val chain: String, val pool: String, val token: String, val balance: String, val detail: String)
+              data class Result(
+                  val chain: String, val pool: String, val token: String,
+                  val balance: String, val detail: String
+              )
+
+              private fun call(web3: Web3j, to: String, function: Function): String {
+                  val tx = Transaction.createEthCallTransaction(null, to, FunctionEncoder.encode(function))
+                  val response = web3.ethCall(tx, DefaultBlockParameterName.LATEST).send()
+                  if (response.hasError()) throw IllegalStateException(response.error.message ?: "eth_call failed")
+                  return response.value
+              }
 
               fun scan(chain: Chain): Result {
-                  val web3 = Web3j.build(HttpService(chain.rpcUrl))
-                  try {
-                      val actualChainId = web3.ethChainId().send().chainId
-                      if (actualChainId != BigInteger.valueOf(chain.chainId)) {
-                          throw IllegalStateException("RPC chain ID mismatch: expected ${chain.chainId}, got $actualChainId")
-                      }
-                      val poolCode = web3.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code
-                      val tokenCode = web3.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code
-                      if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") throw IllegalStateException("No contract code at configured Aave pool address")
-                      if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") throw IllegalStateException("No contract code at configured USDC token address")
+                  val endpoints = if (chain.chainId == 10L) {
+                      listOf(chain.rpcUrl, "https://optimism-rpc.publicnode.com", "https://optimism.drpc.org")
+                  } else listOf(chain.rpcUrl)
+                  var lastError = "No RPC endpoint responded"
+                  for (endpoint in endpoints.distinct()) {
+                      val web3 = Web3j.build(HttpService(endpoint))
+                      try {
+                          val actualChainId = web3.ethChainId().send().chainId
+                          if (actualChainId != BigInteger.valueOf(chain.chainId)) {
+                              lastError = "$endpoint returned chain ID $actualChainId"
+                              continue
+                          }
+                          val poolCode = web3.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code
+                          val tokenCode = web3.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code
+                          if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") {
+                              lastError = "$endpoint: no contract code at configured Aave Pool"
+                              continue
+                          }
+                          if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") {
+                              lastError = "$endpoint: no contract code at configured USDC token"
+                              continue
+                          }
 
-                      val balanceOf = Function("balanceOf", listOf(Address(chain.aavePool)), listOf(object : TypeReference<Uint256>() {}))
-                      val data = FunctionEncoder.encode(balanceOf)
-                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)
-                      val response = web3.ethCall(call, DefaultBlockParameterName.LATEST).send()
-                      if (response.hasError()) throw IllegalStateException(response.error.message)
-                      val raw = Numeric.toBigInt(response.value)
-                      val formatted = BigDecimal(raw).movePointLeft(chain.defaultDecimals).setScale(2, RoundingMode.DOWN).toPlainString()
-                      return Result(chain.name, chain.aavePool, chain.defaultToken, formatted,
-                          "Pool token balance only; not a guarantee of flash-loan availability.")
-                  } finally {
-                      web3.shutdown()
+                          val configFn = Function(
+                              "getConfiguration", listOf(Address(chain.defaultToken)),
+                              listOf(object : TypeReference<Uint256>() {})
+                          )
+                          val configResponse = call(web3, chain.aavePool, configFn)
+                          val config = Numeric.toBigInt(configResponse)
+                          val active = config.testBit(56)
+                          val paused = config.testBit(60)
+                          val flashEnabled = config.testBit(63)
+                          if (!active) throw IllegalStateException("Aave reserve is inactive on $endpoint")
+                          if (paused) throw IllegalStateException("Aave reserve is paused on $endpoint")
+                          if (!flashEnabled) throw IllegalStateException("Aave flash loans are disabled for this reserve on $endpoint")
+
+                          // getReserveData returns a static tuple. aTokenAddress is tuple word 7.
+                          val reserveFn = Function(
+                              "getReserveData", listOf(Address(chain.defaultToken)),
+                              emptyList<TypeReference<out Type<*>>>()
+                          )
+                          val reserveHex = call(web3, chain.aavePool, reserveFn).removePrefix("0x")
+                          if (reserveHex.length < 14 * 64) throw IllegalStateException("Unexpected getReserveData response")
+                          val aTokenWord = reserveHex.substring(7 * 64, 8 * 64)
+                          val aToken = "0x" + aTokenWord.takeLast(40)
+                          if (aToken.equals("0x0000000000000000000000000000000000000000", true)) {
+                              throw IllegalStateException("Aave returned an empty aToken address")
+                          }
+                          val aTokenCode = web3.ethGetCode(aToken, DefaultBlockParameterName.LATEST).send().code
+                          if (aTokenCode.isNullOrBlank() || aTokenCode == "0x" || aTokenCode == "0x0") {
+                              throw IllegalStateException("Aave aToken has no contract code: $aToken")
+                          }
+                          val balanceFn = Function(
+                              "balanceOf", listOf(Address(aToken)),
+                              listOf(object : TypeReference<Uint256>() {})
+                          )
+                          val raw = Numeric.toBigInt(call(web3, chain.defaultToken, balanceFn))
+                          val formatted = BigDecimal(raw).movePointLeft(chain.defaultDecimals)
+                              .setScale(2, RoundingMode.DOWN).toPlainString()
+                          return Result(
+                              chain.name, chain.aavePool, chain.defaultToken, formatted,
+                              "Aave reserve active; not paused; flash loans enabled. Underlying held by aToken. This is indicative available cash, not a quote, reservation, or profit guarantee. RPC: $endpoint"
+                          )
+                      } catch (e: Exception) {
+                          lastError = "$endpoint: ${e.message ?: e.javaClass.simpleName}"
+                      } finally {
+                          web3.shutdown()
+                      }
                   }
+                  throw IllegalStateException("All RPC checks failed. $lastError")
               }
           }
           '''
           (base / "LiquidityScanner.kt").write_text(scanner)
 
-          # Add alternate OP RPC checks so a single endpoint returning empty code
-          # does not incorrectly mark the verified Aave pool as missing.
-          scanner_path = base / "LiquidityScanner.kt"
-          scanner_text = scanner_path.read_text()
-          scanner_text = scanner_text.replace(
-              '                  val web3 = Web3j.build(HttpService(chain.rpcUrl))\n                  try {\n                      val actualChainId = web3.ethChainId().send().chainId\n                      if (actualChainId != BigInteger.valueOf(chain.chainId)) {\n                          throw IllegalStateException("RPC chain ID mismatch: expected ${chain.chainId}, got $actualChainId")\n                      }\n                      val poolCode = web3.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code\n                      val tokenCode = web3.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code\n                      if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") throw IllegalStateException("No contract code at configured Aave pool address")\n                      if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") throw IllegalStateException("No contract code at configured USDC token address")',
-              '                  val endpoints = if (chain.chainId == 10L) listOf(chain.rpcUrl, "https://optimism-rpc.publicnode.com", "https://optimism.drpc.org") else listOf(chain.rpcUrl)\n                  var web3: Web3j? = null\n                  var lastError: String? = null\n                  for (endpoint in endpoints.distinct()) {\n                      val candidate = Web3j.build(HttpService(endpoint))\n                      try {\n                          val actualChainId = candidate.ethChainId().send().chainId\n                          if (actualChainId != BigInteger.valueOf(chain.chainId)) { lastError = "$endpoint returned chain ID $actualChainId"; candidate.shutdown(); continue }\n                          val poolCode = candidate.ethGetCode(chain.aavePool, DefaultBlockParameterName.LATEST).send().code\n                          val tokenCode = candidate.ethGetCode(chain.defaultToken, DefaultBlockParameterName.LATEST).send().code\n                          if (poolCode.isNullOrBlank() || poolCode == "0x" || poolCode == "0x0") { lastError = "$endpoint returned empty code for Aave pool"; candidate.shutdown(); continue }\n                          if (tokenCode.isNullOrBlank() || tokenCode == "0x" || tokenCode == "0x0") { lastError = "$endpoint returned empty code for USDC"; candidate.shutdown(); continue }\n                          web3 = candidate\n                          break\n                      } catch (e: Exception) { lastError = "$endpoint: ${e.message}"; candidate.shutdown() }\n                  }\n                  val activeWeb3 = web3 ?: throw IllegalStateException("All OP RPC checks failed. $lastError")\n                  try {'
-          )
-          scanner_text = scanner_text.replace(
-              '                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)\n                      val response = web3.ethCall(call, DefaultBlockParameterName.LATEST).send()',
-              '                      val call = Transaction.createEthCallTransaction(null, chain.defaultToken, data)\n                      val response = activeWeb3.ethCall(call, DefaultBlockParameterName.LATEST).send()'
-          )
-          scanner_text = scanner_text.replace(
-              '                  } finally {\n                      web3.shutdown()\n                  }',
-              '                  } finally {\n                      activeWeb3.shutdown()\n                  }'
-          )
-          scanner_path.write_text(scanner_text)
 
           layout = root / "app/src/main/res/layout/activity_main.xml"
           x = layout.read_text()
