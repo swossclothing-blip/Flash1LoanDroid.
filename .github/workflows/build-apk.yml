@@ -137,8 +137,8 @@ jobs:
                               runOnUiThread {
                                   textScanResults.append("\\n${result.chain}\\n")
                                   textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
-                        textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\\n")
-textScanResults.append("Pool: ${result.pool}\\n")
+                                  textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\\n")
+                                  textScanResults.append("Pool: ${result.pool}\\n")
                                   textScanResults.append("Token: ${result.token}\\n")
                                   textScanResults.append("Note: ${result.detail}\\n")
                               }
