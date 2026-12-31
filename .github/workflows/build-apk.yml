@@ -369,6 +369,36 @@ jobs:
               x = x[:insert_at] + test_control + x[insert_at:]
           layout.write_text(x)
           PY
+          # Make scan output readable on a phone and explain results in plain English.
+          python3 - "$MAIN_ACTIVITY" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          # The generated Kotlin currently contains a doubled slash, which prints literal \\n.
+          s = s.replace('\\\\\\\\n', '\\\\n')
+          s = s.replace('Checking live RPC data...', 'Checking the lending networks...\\\\nPlease wait while the app checks each network.')
+          s = s.replace('Indicative USDC cash held by Aave aToken:', 'Money currently visible in the lending pool (not guaranteed borrowable):')
+          s = s.replace('Aave flash-loan premium:', 'Lender fee:')
+          s = s.replace('Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.', 'Loan sizes: Not calculated yet. The app still needs to check actual loan limits and trade prices.')
+          s = s.replace('Pool:', 'Lending pool address:')
+          s = s.replace('Token:', 'Loan token address:')
+          s = s.replace('Note:', 'What this means:')
+          s = s.replace('Scan complete. Read-only checks; no transaction was sent.', 'DONE: Network checks finished. No money was borrowed and no trade was made.')
+          s = s.replace('PREFLIGHT PASS — RPC chain ID and configured contract code responded.', 'NETWORK CHECK PASSED: The app reached the selected network and found the expected contracts.')
+          s = s.replace('Reserve checks passed. This is not a borrowable-amount quote and does not test route execution, repayment, fees, or gas.', 'The lending pool is responding. This does NOT yet prove a loan can be taken or a trade can make money.')
+          s = s.replace('PREFLIGHT FAIL —', 'NETWORK CHECK NEEDS ATTENTION —')
+          p.write_text(s)
+          PY
+          # Remove monospaced diagnostics styling so results are easier to read on a phone.
+          python3 - "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text().replace('android:fontFamily="monospace"\\n        android:textSize="12sp"', 'android:textSize="14sp"')
+          s = s.replace('Find Loan Options — Scan 5 Networks (read-only)', 'CHECK NETWORKS — Find possible loan opportunities')
+          s = s.replace('Test Selected Network (read-only preflight)', 'CHECK THIS NETWORK')
+          s = s.replace('Execute REAL flash loan', 'TRADE EXECUTION LOCKED — NOT READY')
+          p.write_text(s)
+          PY
           echo "Corrected input-validation helper:"
           tail -8 "$MAIN_ACTIVITY"
           python3 - "$PROJECT_DIR" <<'PY'
