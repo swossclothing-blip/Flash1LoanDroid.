@@ -261,8 +261,9 @@ jobs:
                               emptyList<TypeReference<out Type<*>>>()
                           )
                           val reserveHex = call(web3, chain.aavePool, reserveFn).removePrefix("0x")
-                          if (reserveHex.length < 14 * 64) throw IllegalStateException("Unexpected getReserveData response")
-                          val aTokenWord = reserveHex.substring(7 * 64, 8 * 64)
+                          if (reserveHex.length < 15 * 64) throw IllegalStateException("Unexpected getReserveData response")
+                          // Aave V3 ReserveData: word 7 is id; word 8 is aTokenAddress.
+                          val aTokenWord = reserveHex.substring(8 * 64, 9 * 64)
                           val aToken = "0x" + aTokenWord.takeLast(40)
                           if (aToken.equals("0x0000000000000000000000000000000000000000", true)) {
                               throw IllegalStateException("Aave returned an empty aToken address")
