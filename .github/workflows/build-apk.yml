@@ -137,13 +137,8 @@ jobs:
                               runOnUiThread {
                                   textScanResults.append("\\n${result.chain}\\n")
                                   textScanResults.append("Indicative USDC cash held by Aave aToken: ${result.balance}\\n")
-                                  val cash = try { java.math.BigDecimal(result.balance) } catch (_: Exception) { java.math.BigDecimal.ZERO }
-                                  textScanResults.append("Illustrative scan sizes (NOT executable quotes):\\n")
-                                  listOf("Small" to "0.10", "Medium" to "0.25", "Large" to "0.50").forEach { (tier, fraction) ->
-                                      val candidate = cash.multiply(java.math.BigDecimal(fraction)).setScale(2, java.math.RoundingMode.DOWN)
-                                      textScanResults.append("  $tier: up to $candidate USDC indicative cash\\n")
-                                  }
-                                  textScanResults.append("Pool: ${result.pool}\\n")
+                        textScanResults.append("Candidate sizes: NOT YET CALCULATED — requires borrow-cap and swap-quote engine.\\n")
+textScanResults.append("Pool: ${result.pool}\\n")
                                   textScanResults.append("Token: ${result.token}\\n")
                                   textScanResults.append("Note: ${result.detail}\\n")
                               }
