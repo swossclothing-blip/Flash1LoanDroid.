@@ -377,6 +377,53 @@ jobs:
           layout.write_text(x)
           print("Prepared Dream Full Filler version 2.0 (versionCode 2).")
           PY
+          echo "===== LIVE READ-ONLY NETWORK DIAGNOSTICS ====="
+          python3 -m pip install --quiet pycryptodome requests
+          python3 - "$PROJECT_DIR" <<'PY'
+          import json, re, sys, requests
+          from pathlib import Path
+          from Crypto.Hash import keccak
+          src=(Path(sys.argv[1])/"app/src/main/java/com/thea/flashloan/Chains.kt").read_text()
+          blocks=re.findall(r'Chain\(\s*name = "([^"]+)",\s*chainId = (\d+)L,\s*rpcUrl = "([^"]+)",\s*aavePool = "([^"]+)",\s*defaultToken = "([^"]+)"',src,re.S)
+          def selector(sig):
+              h=keccak.new(digest_bits=256); h.update(sig.encode()); return h.hexdigest()[:8]
+          def rpc(url,method,params):
+              r=requests.post(url,json={"jsonrpc":"2.0","id":1,"method":method,"params":params},timeout=18); r.raise_for_status()
+              j=r.json()
+              if "error" in j: raise RuntimeError(j["error"].get("message",str(j["error"])))
+              return j["result"]
+          lines=[]
+          for name,cid,url,pool,token in blocks:
+              errors=[]
+              try:
+                  actual=int(rpc(url,"eth_chainId",[]),16)
+                  if actual!=int(cid): raise RuntimeError(f"chain ID mismatch: expected {cid}, got {actual}")
+                  for label,addr in [("Pool",pool),("USDC",token)]:
+                      code=rpc(url,"eth_getCode",[addr,"latest"])
+                      if code in ("0x","0x0",None): raise RuntimeError(f"{label} has no code at {addr}")
+                  cfg=rpc(url,"eth_call",[{"to":pool,"data":"0x"+selector("getConfiguration(address)")+token[2:].lower().rjust(64,"0")},"latest"])
+                  bits=int(cfg,16)
+                  if not(bits>>56&1): errors.append("reserve inactive")
+                  if bits>>60&1: errors.append("reserve paused")
+                  if not(bits>>63&1): errors.append("flashloan disabled")
+                  reserve=rpc(url,"eth_call",[{"to":pool,"data":"0x"+selector("getReserveData(address)")+token[2:].lower().rjust(64,"0")},"latest"])
+                  raw=reserve[2:]
+                  if len(raw)<15*64: errors.append(f"getReserveData too short ({len(raw)//64} words)")
+                  else:
+                      atoken="0x"+raw[8*64+24:9*64]
+                      if int(atoken,16)==0: errors.append("zero aToken address")
+                      elif rpc(url,"eth_getCode",[atoken,"latest"]) in ("0x","0x0",None): errors.append("aToken has no code")
+                  premium=rpc(url,"eth_call",[{"to":pool,"data":"0x"+selector("FLASHLOAN_PREMIUM_TOTAL()")},"latest"])
+                  if not premium or int(premium,16)<0: errors.append("invalid premium result")
+                  status="PASS" if not errors else "FAIL: "+"; ".join(errors)
+                  lines.append(f"{name} (chain {cid}): {status}; premium={int(premium,16) if premium else 'n/a'} bps")
+              except Exception as e:
+                  lines.append(f"{name} (chain {cid}): FAIL: {type(e).__name__}: {e}")
+          report="\\n".join(lines)+"\\n"
+          print(report)
+          Path("network-diagnostics.txt").write_text(report)
+          if len(blocks)!=5: raise SystemExit(f"Expected 5 chain configs, found {len(blocks)}")
+          PY
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)
           test -n "$APK" && test -s "$APK"
