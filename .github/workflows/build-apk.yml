@@ -116,7 +116,24 @@ jobs:
           if wrong_op_usdc not in chain_text:
               raise SystemExit("Expected incorrect OP USDC address not found; refusing silent config change")
           chain_text = chain_text.replace(wrong_op_usdc, correct_op_usdc, 1)
+          # Configure the verified Uniswap V3 QuoterV2 deployment per chain.
+          quoter_by_chain = {
+              'Ethereum': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+              'Polygon': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+              'Arbitrum One': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+              'Base': '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a',
+              'OP Mainnet': '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+          }
+          for chain_name, quoter in quoter_by_chain.items():
+              start = chain_text.index('name = "' + chain_name + '"')
+              end = chain_text.index('        ),', start)
+              block = chain_text[start:end]
+              if 'quoterV2 =' not in block:
+                  block = block.replace('aavePool = ', 'quoterV2 = "' + quoter + '",\\n            aavePool = ', 1)
+                  chain_text = chain_text[:start] + block + chain_text[end:]
           chains.write_text(chain_text)
+          # Extend Chain model with the chain-specific QuoterV2 address.
+          chain_model = base / "Chain.kt"
           main = base / "MainActivity.kt"
           s = main.read_text()
           s = s.replace(
