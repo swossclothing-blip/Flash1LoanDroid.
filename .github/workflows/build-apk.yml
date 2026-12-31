@@ -409,7 +409,7 @@ jobs:
           from pathlib import Path
           from Crypto.Hash import keccak
           src=(Path(sys.argv[1])/"app/src/main/java/com/thea/flashloan/Chains.kt").read_text()
-          blocks=re.findall(r'Chain\(\s*name = "([^"]+)",\s*chainId = (\d+)L,\s*rpcUrl = "([^"]+)",\s*aavePool = "([^"]+)",\s*defaultToken = "([^"]+)"',src,re.S)
+          blocks=re.findall(r'Chain\(\s*name = "([^"]+)",\s*chainId = (\d+)L,\s*rpcUrl = "([^"]+)",\s*(?:quoterV2 = "[^"]+",\s*)?aavePool = "([^"]+)",\s*defaultToken = "([^"]+)"',src,re.S)
           def selector(sig):
               h=keccak.new(digest_bits=256); h.update(sig.encode()); return h.hexdigest()[:8]
           def rpc(url,method,params):
