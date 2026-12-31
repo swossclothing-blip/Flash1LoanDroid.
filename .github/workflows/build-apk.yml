@@ -577,6 +577,18 @@ jobs:
           Path("network-diagnostics.txt").write_text(report)
           if len(blocks)!=5: raise SystemExit(f"Expected 5 chain configs, found {len(blocks)}")
           PY
+          # Fail closed: remove the dormant transaction signer/broadcaster from the APK source.
+          EXECUTOR_FILE="$PROJECT_DIR/app/src/main/java/com/thea/flashloan/FlashLoanExecutor.kt"
+          if [ -f "$EXECUTOR_FILE" ]; then
+            rm "$EXECUTOR_FILE"
+            echo "Removed dormant FlashLoanExecutor from build source."
+          fi
+          # Reject any remaining app-source signing or transaction-broadcast path.
+          if grep -R -n -E 'Credentials\\.create|TransactionEncoder\\.signMessage|ethSendRawTransaction|eth_sendRawTransaction|FlashLoanExecutor' "$PROJECT_DIR/app/src/main"; then
+            echo "Unsafe wallet-signing or transaction-broadcast code remains in app source; refusing to build."
+            exit 1
+          fi
+          echo "Safety source scan passed: no wallet signer or raw-transaction broadcaster in app source."
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)
           test -n "$APK" && test -s "$APK"
